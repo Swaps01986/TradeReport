@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Silver Trade Report</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#12141C;color:#E8ECF2;font:14px system-ui,sans-serif;padding-bottom:70px}
+header{background:#1C1F2A;padding:26px 16px 14px}h1{margin:0;font-size:20px}small{color:#9AA3B2}.p{padding:14px}
+.c{background:#1C1F2A;border:1px solid #2B3040;border-radius:12px;padding:12px;margin-bottom:10px}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.k{font-size:11px;color:#9AA3B2}.v{font-size:18px;font-weight:700;margin-top:3px}.pos{color:#4ADE80}.neg{color:#F87171}
+label{display:block;font-size:12px;color:#9AA3B2;margin:10px 0 4px}input,select{width:100%;min-height:44px;background:#1C1F2A;color:#E8ECF2;border:1px solid #3A4153;border-radius:8px;padding:0 10px;font-size:14px}
+button{min-height:46px;border:0;border-radius:10px;font-weight:700;font-size:14px;color:#fff;background:#1B7F4B;padding:0 14px}button.s{background:#3A4153}button.r{background:#C62828}
+.r2{display:flex;gap:10px}.r2>*{flex:1}.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2B3040}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1C1F2A;border-top:1px solid #2B3040;padding-bottom:env(safe-area-inset-bottom)}nav div{flex:1;text-align:center;padding:14px 0;font-size:12px;color:#9AA3B2}nav .a{color:#fff;font-weight:700;border-top:2px solid #4ADE80}
+.warn{background:#3A3320;border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px}</style></head><body>
+<header><small id="sub"></small><h1 id="ttl"></h1></header><div class="p" id="main"></div>
+<nav id="nav"></nav>
+<script src="xlsx.js"></script><script src="jspdf.js"></script><script>
+const $=id=>document.getElementById(id),L=x=>(+x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}),sg=x=>(x>=0?'+':'-')+'₹'+L(Math.abs(x)),cl=x=>x>=0?'pos':'neg';
+let S;try{S=JSON.parse(localStorage.getItem('st'))}catch(e){}
+S=S||{sym:'SILVER MAR 27 FUT',con:'SILVER27MARFUT',lot:30,opts:[{n:'QTY 1',l:1},{n:'QTY 2',l:2},{n:'QTY 3',l:3}],t:[
+{d:'2026-12-15',st:'14:22:57',bt:'11:15:49',sold:150370,bought:150208,br:901.73,l:1},{d:'2026-12-14',st:'20:19:59',bt:'20:36:43',sold:150944,bought:150422,br:904.10,l:1}]};
+const save=()=>localStorage.setItem('st',JSON.stringify(S));
+const calc=t=>{const u=t.l*S.lot,diff=t.sold-t.bought,gross=diff*u;return{u,diff,gross,net:gross-t.br,pct:diff/t.bought*100,dir:t.bt<t.st?'Long (Buy→Sell)':'Short (Sell→Buy)'}};
+const tot=()=>{const a=S.t.map(calc),n=S.t.length,z=f=>a.reduce((s,x,i)=>s+f(x,S.t[i]),0);return{n,lots:z((x,t)=>t.l),units:z(x=>x.u),sold:z((x,t)=>t.sold),bought:z((x,t)=>t.bought),diff:z(x=>x.diff),gross:z(x=>x.gross),br:z((x,t)=>t.br),net:z(x=>x.net)}};
+let tab='dash';const TABS=[['dash','Dashboard'],['trades','Trades'],['add','Add'],['set','Settings'],['rep','Report']];
+const go=t=>{tab=t;draw()};
+function draw(){$('sub').textContent=S.con+' · 1 Lot = '+S.lot+' Units';$('ttl').textContent=S.sym;
+$('nav').innerHTML=TABS.map(([k,n])=>`<div class="${k==tab?'a':''}" onclick="go('${k}')">${n}</div>`).join('');$('main').innerHTML=V[tab]()}
+const kp=(a,b,c='')=>`<div class="c"><div class="k">${a}</div><div class="v ${c}">${b}</div></div>`;
+const V={dash(){const T=tot(),p=T.diff/T.bought*100;return`<div class="g">${kp('Total Transactions',T.n)}${kp('Total Lots',T.lots)}${kp('Total Units',T.units)}${kp('Overall %',(p>=0?'+':'')+p.toFixed(4)+'%',cl(p))}${kp('Sum of Sold Prices','₹'+L(T.sold))}${kp('Sum of Bought Prices','₹'+L(T.bought))}</div>
+<div class="c" style="border:2px solid ${T.net>=0?'#4ADE80':'#F87171'}"><div class="k">Net Profit (after brokerage)</div><div class="v ${cl(T.net)}" style="font-size:28px">${sg(T.net)}</div><small>Gross ${sg(T.gross)} − brokerage ₹${L(T.br)}</small></div>
+<div class="warn">Taxes and other charges are not included.</div>`},
+trades(){return`<button style="width:100%;margin-bottom:10px" onclick="go('add')">+ Add New Entry</button>`+S.t.map((t,i)=>{const c=calc(t);return`<div class="c"><div class="row" style="font-weight:700"><span>${t.d}</span><span class="${cl(c.net)}">${sg(c.net)}</span></div>
+Sold ₹${L(t.sold)} at ${t.st}<br>Bought ₹${L(t.bought)} at ${t.bt}<br>${t.l} Lot (${c.u} Units) · ${c.dir}<br>Diff/unit ${sg(c.diff)} × ${c.u} = <span class="${cl(c.gross)}">${sg(c.gross)}</span><br>Brokerage <span class="neg">-₹${L(t.br)}</span> · ${c.pct.toFixed(4)}%<br><button class="r" style="margin-top:8px;min-height:38px" onclick="del(${i})">Delete</button></div>`}).join('')+dw()},
+add(){return`<label>Date</label><input id="d" type="date" value="${new Date().toISOString().slice(0,10)}"><div class="r2"><div><label>Buy time</label><input id="bt" type="time" step="1"></div><div><label>Sell time</label><input id="st" type="time" step="1"></div></div>
+<label>Sold by Trader – price/unit (₹)</label><input id="sold" type="number" step="0.01" oninput="pv()"><label>Bought by Trader – price/unit (₹)</label><input id="bought" type="number" step="0.01" oninput="pv()"><label>Brokerage charges (₹)</label><input id="br" type="number" step="0.01" value="0" oninput="pv()">
+<label>Lot Size</label><select id="l" onchange="pv()">${S.opts.map((o,i)=>`<option value="${o.l}">${o.n} · ${o.l} × ${S.lot} = ${o.l*S.lot} units</option>`).join('')}</select>
+<div class="c" id="pv" style="margin-top:14px"></div><button style="width:100%" onclick="addT()">Save</button>`},
+set(){return`<label>Symbol</label><input id="sy" value="${S.sym}"><label>Contract name</label><input id="co" value="${S.con}"><label>Units per 1 lot</label><input id="lt" type="number" value="${S.lot}">
+<label>Quantity options (QTY × lot size)</label>${S.opts.map((o,i)=>`<div class="c row"><span>${o.n} · ${o.l} × ${S.lot} = ${o.l*S.lot} units</span><b class="neg" onclick="dop(${i})">Remove</b></div>`).join('')}
+<div class="r2"><input id="on" placeholder="Name e.g. QTY 4"><input id="ol" type="number" placeholder="Lots"></div><br><div class="r2"><button class="s" onclick="aop()">+ Add Lot Size</button><button onclick="sset()">Save Settings</button></div>`},
+rep(){const T=tot();return`<div class="c"><b>Consolidated</b>${[['Transactions',T.n],['Lots / Units',T.lots+' / '+T.units],['Total Sold','₹'+L(T.sold)],['Total Bought','₹'+L(T.bought)],['Total Difference (per unit)',sg(T.diff)],['Gross Profit',sg(T.gross)],['Brokerage','-₹'+L(T.br)],['Net Profit',sg(T.net)],['Avg Sold','₹'+L(T.sold/T.n)],['Avg Bought','₹'+L(T.bought/T.n)],['Avg Net / Txn',sg(T.net/T.n)]].map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('')}</div>${dw()}
+<div class="r2"><button onclick="xl()">Download Excel</button><button class="r" onclick="pdf()">Download PDF</button></div>`}};
+function dw(){const m={};S.t.forEach(t=>{const c=calc(t);(m[t.d]=m[t.d]||{n:0,u:0,net:0});m[t.d].n++;m[t.d].u+=c.u;m[t.d].net+=c.net});return`<div class="c"><b>Date-wise Summary (net)</b>`+Object.keys(m).sort().reverse().map(d=>`<div class="row"><span>${d} · ${m[d].n} txn · ${m[d].u} units</span><b class="${cl(m[d].net)}">${sg(m[d].net)}</b></div>`).join('')+'</div>'}
+function pv(){const s=+$('sold').value,b=+$('bought').value,br=+$('br').value,l=+$('l').value;if(!b){$('pv').innerHTML='<small>Enter sold and bought prices</small>';return}const u=l*S.lot,d=s-b,g=d*u;$('pv').innerHTML=`<div class="row"><span>Difference/unit</span><b>${sg(d)}</b></div><div class="row"><span>Quantity</span><b>${u} units</b></div><div class="row"><span>Percentage</span><b>${(d/b*100).toFixed(4)}%</b></div><div class="row"><span>Gross profit</span><b class="${cl(g)}">${sg(g)}</b></div><div class="row"><span>Net profit (after brokerage)</span><b class="${cl(g-br)}">${sg(g-br)}</b></div>`}
+function addT(){if(!$('sold').value||!$('bought').value||!$('bt').value||!$('st').value)return alert('Fill date, times, sold and bought price');S.t.push({d:$('d').value,st:$('st').value.length==5?$('st').value+':00':$('st').value,bt:$('bt').value.length==5?$('bt').value+':00':$('bt').value,sold:+$('sold').value,bought:+$('bought').value,br:+$('br').value||0,l:+$('l').value});save();go('trades')}
+function del(i){if(confirm('Delete this transaction?')){S.t.splice(i,1);save();draw()}}
+function aop(){if(!$('on').value||!+$('ol').value)return;S.opts.push({n:$('on').value,l:+$('ol').value});save();draw()}function dop(i){S.opts.splice(i,1);save();draw()}
+function sset(){S.sym=$('sy').value;S.con=$('co').value;S.lot=+$('lt').value||30;save();alert('Saved');draw()}
+async function out(name,b64,mime){const C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){const P=C.Plugins,r=await P.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});await P.Share.share({title:name,url:r.uri})}else{const a=document.createElement('a');a.href='data:'+mime+';base64,'+b64;a.download=name;a.click()}}
+const rowsX=()=>S.t.map(t=>{const c=calc(t);return[S.sym,S.con,t.d,t.bt,t.st,c.dir,t.l,c.u,t.sold,t.bought,c.diff,+c.pct.toFixed(4),c.gross,t.br,c.net]});
+async function xl(){const T=tot(),H=['Symbol','Contract','Date','Buy time','Sell time','Direction','Lots','Units','Sold price','Bought price','Diff/unit','Diff %','Gross profit','Brokerage','Net profit'];
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rowsX(),['TOTAL','','','','','',T.lots,T.units,T.sold,T.bought,T.diff,'',T.gross,T.br,T.net]]),'Transactions');
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Metric','Value'],['Transactions',T.n],['Lots',T.lots],['Units',T.units],['Total Sold',T.sold],['Total Bought',T.bought],['Gross Profit',T.gross],['Brokerage',T.br],['Net Profit',T.net],['Avg Sold',T.sold/T.n],['Avg Bought',T.bought/T.n],['Avg Net/Txn',T.net/T.n]]),'Summary');
+await out('Silver_MAR27_Report.xlsx',XLSX.write(wb,{bookType:'xlsx',type:'base64'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+async function pdf(){const T=tot(),D=new jspdf.jsPDF(),ln=[];let y=16;const w=(s,b)=>{if(y>280){D.addPage();y=16}D.setFont('helvetica',b?'bold':'normal');D.text(s,14,y);y+=7};
+w(S.sym+' - Transaction Report',1);w(S.con+' | 1 lot = '+S.lot+' units');y+=3;
+S.t.forEach((t,i)=>{const c=calc(t);w('Txn '+(i+1)+' - '+t.d+' - '+c.dir,1);w('Sold Rs '+L(t.sold)+' @ '+t.st+' | Bought Rs '+L(t.bought)+' @ '+t.bt);w('Lots '+t.l+' ('+c.u+' units) | Diff/unit '+L(c.diff)+' | '+c.pct.toFixed(4)+'%');w('Gross '+L(c.gross)+' | Brokerage '+L(t.br)+' | Net '+L(c.net));y+=2});
+w('CONSOLIDATED',1);[['Transactions',T.n],['Lots / Units',T.lots+' / '+T.units],['Total Sold','Rs '+L(T.sold)],['Total Bought','Rs '+L(T.bought)],['Gross Profit','Rs '+L(T.gross)],['Brokerage','Rs '+L(T.br)],['Net Profit','Rs '+L(T.net)],['Avg Net / Txn','Rs '+L(T.net/T.n)]].forEach(r=>w(r[0]+': '+r[1]));
+w('Taxes and other charges not included.');await out('Silver_MAR27_Report.pdf',D.output('datauristring').split(',')[1],'application/pdf')}
+draw();</script></body></html>
